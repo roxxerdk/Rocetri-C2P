@@ -23,15 +23,12 @@ export default function DatetimeFloat({ lastUpdate }) {
 
     format(lastUpdate);
 
-    // Tick every second (mirrors tickClock — only updates if < 60s ago)
+    // BUG-06 FIX: tick the live clock every second using current time, not lastUpdate
     const interval = setInterval(() => {
       const now = new Date();
-      const diff = now - lastUpdate;
-      if (diff < 60000) {
-        setTimeStr(lastUpdate.toLocaleTimeString('en-GB', {
-          hour: '2-digit', minute: '2-digit', second: '2-digit',
-        }));
-      }
+      setTimeStr(now.toLocaleTimeString('en-GB', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      }));
     }, 1000);
 
     return () => clearInterval(interval);

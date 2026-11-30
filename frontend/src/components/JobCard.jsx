@@ -88,13 +88,10 @@ function ArrowIcon() {
  * Uses React Router <Link> for SPA navigation.
  * All props come from real API data — no fake values.
  */
-export default function JobCard({ id, name, meta, versions, date }) {
-  const params = new URLSearchParams({
-    id,
-    name,
-    versions: versions.join(','),
-    date,
-  });
+export default function JobCard({ id, name, meta, versions = [], date }) {
+  const params = new URLSearchParams({ id, name, date });
+  // Only append versions param when there are actual versions to avoid ?versions= in the URL
+  if (versions.length > 0) params.set('versions', versions.join(','));
 
   const { label: statusLabel, cls: statusCls, icon: statusIcon } = getStatusMeta(meta);
 

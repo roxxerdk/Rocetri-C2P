@@ -247,6 +247,7 @@ export class ExtractionSchemaValidator {
     if (!em || typeof em !== 'object') {
       return emptyEngineeringContextData().extractionMetadata;
     }
+    // BUG-02 FIX: validate and pass through the three E3 fields that were previously dropped
     return {
       sourceViews: Array.isArray(em.sourceViews)
         ? em.sourceViews.filter((v: any) => typeof v === 'string')
@@ -258,6 +259,11 @@ export class ExtractionSchemaValidator {
       extractionWarnings: Array.isArray(em.extractionWarnings)
         ? em.extractionWarnings.filter((w: any) => typeof w === 'string')
         : [],
+      engineeringSummary: typeof em.engineeringSummary === 'string' ? em.engineeringSummary.trim() || null : null,
+      missingCompulsoryFields: Array.isArray(em.missingCompulsoryFields)
+        ? em.missingCompulsoryFields.filter((f: any) => typeof f === 'string')
+        : [],
+      planningReady: em.planningReady === true,
     };
   }
 

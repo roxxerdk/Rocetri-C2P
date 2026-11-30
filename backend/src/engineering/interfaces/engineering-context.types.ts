@@ -108,6 +108,10 @@ export interface ExtractionMetadata {
   sourceViews: string[];
   confidence: number | null;
   extractionWarnings: string[];
+  // BUG-02 FIX: added fields that E3 returns and were previously silently dropped
+  engineeringSummary: string | null;
+  missingCompulsoryFields: string[];
+  planningReady: boolean;
 }
 
 // ─── Unified Engineering Context Data ─────────────────────────────────────────
@@ -160,6 +164,9 @@ export function emptyEngineeringContextData(): EngineeringContextData {
       sourceViews: [],
       confidence: null,
       extractionWarnings: [],
+      engineeringSummary: null,
+      missingCompulsoryFields: [],
+      planningReady: false,
     },
   };
 }

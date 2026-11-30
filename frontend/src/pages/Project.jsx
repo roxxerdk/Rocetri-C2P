@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import DatetimeFloat from '../components/DatetimeFloat.jsx';
@@ -23,12 +23,21 @@ import ReportSection from '../sections/ReportSection.jsx';
  */
 export default function Project() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   /* ── Read URL params (mirrors project.js DOMContentLoaded) ── */
-  const jobId       = searchParams.get('id')       || 'JOB-001';
-  const jobName     = searchParams.get('name')     || 'Bridge Structure Analysis';
-  const versionsRaw = searchParams.get('versions') || 'v1';
+  const jobId       = searchParams.get('id');
+  const jobName     = searchParams.get('name')     || 'Untitled Job';
+  const versionsRaw = searchParams.get('versions') || '';
   const jobDate     = searchParams.get('date')     || '';
+
+  // BUG-10 FIX: redirect to dashboard if no valid id — prevents using 'JOB-001' as a MongoDB ObjectId
+  useEffect(() => {
+    if (!jobId) navigate('/', { replace: true });
+  }, [jobId, navigate]);
+
+  // Render nothing during the redirect tick so child components don't crash with null projectId
+  if (!jobId) return null;
 
   const jobLabel = `${jobId} · ${jobName}`;
 
@@ -43,7 +52,7 @@ export default function Project() {
   /* ── Versions ── */
   const [versions, setVersions] = useState(initialVersions);
   const [activeVersion, setActiveVersion] = useState(
-    initialVersions.length > 0 ? initialVersions[0].label : '—'
+    initialVersions.length > 0 ? initialVersions[0].label : 'v1'
   );
   const [versionOpen, setVersionOpen] = useState(false);
 
