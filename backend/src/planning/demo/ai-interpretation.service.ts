@@ -29,7 +29,7 @@ export class AiInterpretationService {
       systemPrompt,
       prompt: userPrompt,
       temperature: 0.1,
-      maxTokens: 1400,
+      maxTokens: 4096,
       responseFormat: 'json',
     });
 
@@ -53,6 +53,8 @@ CRITICAL RULES:
 5. If information is uncertain, record it in "assumptions" or "unknownInformation".
 6. Every identified feature must use an exact geometryType and functionalRole from the controlled lists below.
 7. Every identified requirement must use an exact requirementType from the controlled list.
+8. Keep ALL description strings concise — maximum 20 words each. Do not repeat information across fields.
+9. Limit identifiedFeatures to at most 8 entries and identifiedRequirements to at most 10 entries — combine closely related items.
 
 CONTROLLED ONTOLOGY ENUMS:
 - GeometryType: [${validGeometryTypes}]
@@ -107,9 +109,22 @@ Respond with the exact JSON structure specified.`;
     let parsed: any;
     try {
       parsed = JSON.parse(cleanJson);
-    } catch (err) {
-      this.logger.error(`Failed to parse AI JSON response: ${cleanJson}`);
-      throw new Error(`AI returned invalid JSON response for feature interpretation: ${err.message}`);
+    } catch (firstErr) {
+      // Attempt truncation recovery: find the last complete top-level closing brace
+      this.logger.warn(`Initial JSON parse failed (${firstErr.message}), attempting truncation recovery...`);
+      const lastBrace = cleanJson.lastIndexOf('}');
+      if (lastBrace > 0) {
+        try {
+          parsed = JSON.parse(cleanJson.substring(0, lastBrace + 1));
+          this.logger.warn(`Truncation recovery succeeded — response was cut off mid-stream.`);
+        } catch (recoveryErr) {
+          this.logger.error(`Failed to parse AI JSON response: ${cleanJson}`);
+          throw new Error(`AI returned invalid JSON response for feature interpretation: ${firstErr.message}`);
+        }
+      } else {
+        this.logger.error(`Failed to parse AI JSON response: ${cleanJson}`);
+        throw new Error(`AI returned invalid JSON response for feature interpretation: ${firstErr.message}`);
+      }
     }
 
     const validGeometries = new Set(Object.values(GeometryType));

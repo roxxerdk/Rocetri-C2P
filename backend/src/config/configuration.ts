@@ -6,6 +6,7 @@ export default () => ({
   },
   anthropic: {
     apiKey: (process.env.ANTHROPIC_API_KEY || '').trim(),
-    model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6',
+    model: process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022',
+    workspaceId: (process.env.ANTHROPIC_WORKSPACE_ID || '').trim(),
   },
 });

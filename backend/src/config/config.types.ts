@@ -10,4 +10,5 @@ export interface MongodbConfig {
 export interface AnthropicConfig {
   apiKey: string;
   model: string;
+  workspaceId?: string;
 }

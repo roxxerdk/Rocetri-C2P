@@ -54,22 +54,52 @@ export class ReportsService {
     }
 
     const projectName = project.projectName;
+
+    // Build a compact summary of the process plan to avoid bloating the prompt
+    const planData = processPlan.planData as any;
+    const compactPlan = {
+      planningSummary: planData?.planningSummary,
+      manufacturingStates: planData?.manufacturingStates,
+      setups: (planData?.setups || []).map((s: any) => ({
+        sequence: s.sequence,
+        setupPurpose: s.setupPurpose,
+        machineRequirement: s.machineRequirement,
+        workholdingRequirement: s.workholdingRequirement,
+        operations: (s.operations || []).map((op: any) => ({
+          sequence: op.sequence,
+          operationName: op.operationName,
+          processFamily: op.processFamily,
+          processStage: op.processStage,
+          targetFeatures: op.targetFeatures,
+          inputState: op.inputState,
+          outputState: op.outputState,
+          reason: op.reason,
+        })),
+      })),
+      heatTreatment: planData?.heatTreatment,
+      qualityCheckpoints: planData?.qualityCheckpoints,
+      assumptions: planData?.assumptions,
+      warnings: planData?.warnings,
+    };
+
     const reportResponse = await this.aiService.generate('claude', {
       systemPrompt: [
         'You are a senior manufacturing engineer preparing a professional engineering report.',
         'Use only the verified extracted drawing context and the validated process plan supplied below.',
         'Do not invent dimensions, tolerances, materials, operations, or inspection values.',
-        'Return only valid JSON with this structure:',
+        'Keep ALL string values concise — executiveSummary under 60 words, engineeringReason under 20 words, releaseRecommendation under 30 words.',
+        'Limit validatedInputs to at most 8 entries. Limit risksAndAssumptions to at most 6 entries.',
+        'Return ONLY valid JSON with this exact structure:',
         '{ "executiveSummary": "...", "partDefinition": { "partName": "...", "partNumber": "...", "material": "...", "drawingUnits": "..." }, "validatedInputs": [{ "item": "...", "value": "...", "source": "verified extraction" }], "processPlan": { "strategy": "...", "setups": [{ "sequence": 1, "purpose": "...", "machine": "...", "workholding": "...", "operations": [{ "sequence": 1, "name": "...", "processFamily": "...", "targetFeatures": [], "inspection": "...", "engineeringReason": "..." }] }], "heatTreatment": [], "qualityCheckpoints": [] }, "risksAndAssumptions": [], "releaseRecommendation": "..." }',
       ].join('\n'),
       prompt: JSON.stringify({
         project: { projectId, projectName },
         verifiedExtraction: context.contextData,
-        validatedProcessPlan: processPlan.planData,
+        validatedProcessPlan: compactPlan,
         options: dto.options || {},
       }),
       temperature: 0.1,
-      maxTokens: 3500,
+      maxTokens: 8192,
     });
 
     let cleanContent = (reportResponse.content || '').trim();
@@ -82,8 +112,18 @@ export class ReportsService {
     let reportData: Record<string, any>;
     try {
       reportData = JSON.parse(cleanContent);
-    } catch (error) {
-      throw new BadRequestException(`Report generation returned invalid document data: ${error.message}`);
+    } catch (firstErr) {
+      // Attempt truncation recovery: trim to the last complete closing brace
+      const lastBrace = cleanContent.lastIndexOf('}');
+      if (lastBrace > 0) {
+        try {
+          reportData = JSON.parse(cleanContent.substring(0, lastBrace + 1));
+        } catch (_) {
+          throw new BadRequestException(`Report generation returned invalid document data: ${firstErr.message}`);
+        }
+      } else {
+        throw new BadRequestException(`Report generation returned invalid document data: ${firstErr.message}`);
+      }
     }
 
     const report = await this.reportModel.create({

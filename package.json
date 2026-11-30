@@ -1,0 +1,20 @@
+{
+  "name": "rocetri-c2p",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rocetri C2P Workflow Platform — Root Orchestration",
+  "scripts": {
+    "mongo": "docker compose up -d",
+    "mongo:stop": "docker compose down",
+    "dev": "npm run mongo && concurrently -n \"backend,frontend\" -c \"blue,green\" \"npm run start:dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "start": "npm run mongo && concurrently -n \"backend,frontend\" -c \"blue,green\" \"npm run start:dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "dev:backend": "npm run start:dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "build:backend": "npm run build --prefix backend",
+    "build:frontend": "npm run build --prefix frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

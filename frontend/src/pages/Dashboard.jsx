@@ -9,12 +9,24 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(''); // BUG-05 FIX: track fetch errors
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
+    // BUG-05 FIX: added .catch() to handle network/server errors gracefully
     fetch(`${API}/projects`)
-      .then((response) => response.json())
-      .then((payload) => setJobs(payload.success ? payload.data : []))
+      .then((response) => {
+        if (!response.ok) throw new Error(`Server error: ${response.status}`);
+        return response.json();
+      })
+      .then((payload) => {
+        if (payload.success) {
+          setJobs(payload.data);
+        } else {
+          setFetchError(payload.message || 'Failed to load projects');
+        }
+      })
+      .catch((err) => setFetchError(err.message || 'Unable to reach the server'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -34,7 +46,7 @@ export default function Dashboard() {
     id: project._id,
     name: project.projectName,
     meta: project.primaryWorkflowStage,
-    versions: [],
+    // BUG-09 FIX: don't pass versions as empty array — omit the param so JobCard URL doesn't get ?versions=
     date: project.createdAt
       ? new Date(project.createdAt).toLocaleDateString('en-GB', {
           day: '2-digit',
@@ -56,8 +68,8 @@ export default function Dashboard() {
     );
   }, [jobCards, searchQuery]);
 
-  const showEmpty = !loading && jobCards.length === 0;
-  const showNoResults = !loading && jobCards.length > 0 && filteredCards.length === 0;
+  const showEmpty = !loading && !fetchError && jobCards.length === 0;
+  const showNoResults = !loading && !fetchError && jobCards.length > 0 && filteredCards.length === 0;
 
   return (
     <div className="app-shell">
@@ -159,6 +171,19 @@ export default function Dashboard() {
 
           {/* ── JOB GRID ── */}
           <section className="job-grid" aria-label="Engineering jobs">
+
+            {/* BUG-05 FIX: show fetch error state */}
+            {!loading && fetchError && (
+              <div className="empty-state" role="alert">
+                <div className="empty-state__icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                </div>
+                <p className="empty-state__title">Could not load jobs</p>
+                <p className="empty-state__sub">{fetchError}. Make sure the backend is running.</p>
+              </div>
+            )}
 
             {/* Loading state */}
             {loading && (

@@ -80,7 +80,7 @@ ONTOLOGY RESOURCE:\n${JSON.stringify(ontologyContext)}
 CANONICAL REFERENCE:\n${canonicalReference}`,
       prompt: JSON.stringify({ partInput, interpretation }),
       temperature: 0.1,
-      maxTokens: 2200,
+      maxTokens: 4096,
       responseFormat: 'json',
     });
 
@@ -114,7 +114,7 @@ Return ONLY a JSON array:
         setup,
       }),
       temperature: 0.1,
-      maxTokens: 1800,
+      maxTokens: 4096,
       responseFormat: 'json',
     });
 
@@ -129,9 +129,21 @@ Return ONLY a JSON array:
       .trim();
     try {
       return JSON.parse(cleanJson);
-    } catch (error) {
+    } catch (firstErr) {
+      // Attempt truncation recovery: trim to the last complete closing bracket/brace
+      this.logger.warn(`JSON parse failed for ${stage} (${firstErr.message}), attempting truncation recovery...`);
+      const lastBracket = Math.max(cleanJson.lastIndexOf('}'), cleanJson.lastIndexOf(']'));
+      if (lastBracket > 0) {
+        try {
+          const recovered = JSON.parse(cleanJson.substring(0, lastBracket + 1));
+          this.logger.warn(`Truncation recovery succeeded for ${stage}.`);
+          return recovered;
+        } catch (_) {
+          // Fall through to original error
+        }
+      }
       this.logger.error(`Failed to parse ${stage} JSON: ${cleanJson}`);
-      throw new Error(`AI returned invalid JSON for ${stage}: ${error.message}`);
+      throw new Error(`AI returned invalid JSON for ${stage}: ${firstErr.message}`);
     }
   }
 
@@ -265,9 +277,21 @@ Create an optimal setup sequence and operations schedule adhering strictly to th
     let parsed: any;
     try {
       parsed = JSON.parse(cleanJson);
-    } catch (err) {
-      this.logger.error(`Failed to parse process plan JSON: ${cleanJson}`);
-      throw new Error(`AI returned invalid JSON response for process planning: ${err.message}`);
+    } catch (firstErr) {
+      this.logger.warn(`Process plan JSON parse failed (${firstErr.message}), attempting truncation recovery...`);
+      const lastBrace = cleanJson.lastIndexOf('}');
+      if (lastBrace > 0) {
+        try {
+          parsed = JSON.parse(cleanJson.substring(0, lastBrace + 1));
+          this.logger.warn(`Truncation recovery succeeded for process plan.`);
+        } catch (_) {
+          this.logger.error(`Failed to parse process plan JSON: ${cleanJson}`);
+          throw new Error(`AI returned invalid JSON response for process planning: ${firstErr.message}`);
+        }
+      } else {
+        this.logger.error(`Failed to parse process plan JSON: ${cleanJson}`);
+        throw new Error(`AI returned invalid JSON response for process planning: ${firstErr.message}`);
+      }
     }
 
     const validProcessFamilies = new Set(Object.values(ProcessFamily));

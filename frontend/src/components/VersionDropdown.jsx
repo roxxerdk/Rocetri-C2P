@@ -28,7 +28,8 @@ export default function VersionDropdown({
     }
   }, [isOpen]);
 
-  /* Close on outside click — mirrors the original closeDropdownOutside */
+  /* Close on outside click — BUG-07 FIX: use a stable ref-based listener instead of
+     { once: true } + setTimeout which could stack multiple listeners on rapid toggles */
   useEffect(() => {
     if (!isOpen) return;
     function handleOutside(e) {
@@ -39,12 +40,9 @@ export default function VersionDropdown({
         onToggle(); // close
       }
     }
-    const id = setTimeout(() => {
-      document.addEventListener('click', handleOutside, { once: true });
-    }, 0);
+    document.addEventListener('mousedown', handleOutside);
     return () => {
-      clearTimeout(id);
-      document.removeEventListener('click', handleOutside);
+      document.removeEventListener('mousedown', handleOutside);
     };
   }, [isOpen, onToggle]);
 
@@ -73,7 +71,7 @@ export default function VersionDropdown({
         {versions.map((ver, i) => (
           <button
             key={ver.label}
-            className={`version-option${i === 0 && activeVersion === ver.label ? ' active' : activeVersion === ver.label ? ' active' : ''}`}
+            className={`version-option${activeVersion === ver.label ? ' active' : ''}`}
             onClick={() => onSelect(ver.label)}
           >
             <span className="vo-label">{ver.label}</span>

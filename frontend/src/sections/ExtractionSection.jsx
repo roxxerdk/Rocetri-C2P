@@ -21,6 +21,9 @@ export default function ExtractionSection({ activeVersion, projectId, uploadedFi
   const [botLoading, setBotLoading] = useState(false);
   const [botInput, setBotInput] = useState('');
   const messagesEndRef = useRef(null);
+  // BUG-04 FIX: track whether we've already fetched for this projectId to avoid re-fetching on tab switch
+  const contextLoaded = useRef(false);
+  const botInitialized = useRef(false);
 
   function contextToFeatures(data) {
     const cd = data.contextData || data;
@@ -125,7 +128,14 @@ export default function ExtractionSection({ activeVersion, projectId, uploadedFi
   }, [context]);
 
   useEffect(() => {
-    if (!isActive || !projectId) return;
+    // BUG-04 FIX: only fetch once per projectId — reset refs when projectId changes
+    contextLoaded.current = false;
+    botInitialized.current = false;
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!isActive || !projectId || contextLoaded.current) return;
+    contextLoaded.current = true;
 
     setIsLoading(true);
     setLoadError('');
@@ -160,7 +170,8 @@ export default function ExtractionSection({ activeVersion, projectId, uploadedFi
   }, [isActive, projectId]);
 
   useEffect(() => {
-    if (!isActive || !projectId) return;
+    if (!isActive || !projectId || botInitialized.current) return;
+    botInitialized.current = true;
 
     async function loadConversationAndInit() {
       // 1. Load any existing conversation
@@ -177,6 +188,7 @@ export default function ExtractionSection({ activeVersion, projectId, uploadedFi
       if (existingMessages.length > 0) {
         // Existing conversation — just restore it
         setBotMessages(existingMessages);
+        setBotLoading(false); // BUG-11 FIX: reset loading before early return
         return;
       }
 
@@ -221,10 +233,10 @@ export default function ExtractionSection({ activeVersion, projectId, uploadedFi
   }
 
   function toggleEditing() {
+    // BUG-12 FIX: removed redundant `if (!next) setEditing(false)` — setEditing(next) already handles it
     const next = !editingMode;
     setEditingMode(next);
     setEditing(next);
-    if (!next) setEditing(false);
   }
 
   function handleVerifiedChange(e) {
@@ -255,6 +267,8 @@ export default function ExtractionSection({ activeVersion, projectId, uploadedFi
       };
       let changed = false;
       features.forEach(row => {
+        // BUG-03 FIX: skip rows that have no `source` (Drawing, Material, Tolerance, Requirements rows)
+        if (!row.source) return;
         const value = String(row.value ?? '');
         const dimension = row.source.type === 'dimension'
           ? geometry.overallDimensions[row.source.index]
